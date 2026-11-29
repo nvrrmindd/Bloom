@@ -6,7 +6,7 @@ function db()
     static $conn = null;
     if ($conn === null) {
         mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT); // ошибки -> исключения
-        $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+        $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME, DB_PORT);
         $conn->set_charset('utf8mb4');
     }
     return $conn;

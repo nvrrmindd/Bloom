@@ -392,3 +392,24 @@ nav form { display: inline; }
 
 /* кнопка выхода на одной линии с пунктами меню */
 @media (min-width: 701px) { nav ul { align-items: baseline; } .nav-logout { line-height: 1.6; border-bottom: 2px solid transparent; } }
+
+/* ===== Admin panel: forms, load bars, reports ===== */
+.check-line { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; color: var(--plum-dark); }
+.check-line input { width: auto; }
+.checks label { display: flex; align-items: center; gap: 6px; }
+.bar { display: inline-block; vertical-align: middle; width: 80px; height: 8px; margin-right: 8px; border-radius: 4px; background: linear-gradient(to right, var(--plum) var(--w, 0%), var(--pink) var(--w, 0%)); }
+.details-list { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 8px 16px; max-width: 720px; margin-bottom: 20px; padding: 20px; background: #fff; border: 1px solid var(--pink); border-radius: var(--radius); }
+.details-list dt { color: var(--muted); }
+.report-toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 30px; }
+.report-toc a { padding: 5px 12px; border-radius: 20px; background: #fff; border: 1px solid var(--pink); font-size: .85rem; }
+.report details summary { cursor: pointer; color: var(--plum); margin-top: 8px; }
+.filters-form label { align-self: center; color: var(--muted); font-size: .85rem; }
+@media (max-width: 600px) {
+  .details-list { grid-template-columns: 1fr; }
+  .bar { width: 50px; }
+}
+.sidebar a.active, .sidebar a.active:hover { color: #fff; }
+.admin-main td[data-value] { white-space: nowrap; }
+.filters-form input[type="date"] { flex: 0 1 165px; }
+.filters-form .btn { align-self: center; }
+.row-form select { width: auto; }

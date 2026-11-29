@@ -93,3 +93,17 @@ INSERT INTO reviews (booking_id, rating, comment) VALUES
 (10217, 5, 'My skin feels fresh.'),
 (10218, 4, 'Good as always.'),
 (10219, 3, 'Chipped after a week.');
+
+-- клиенты для отчётов: давно не приходила (отчёт «Clients to win back») и новый клиент без записей (LEFT JOIN)
+INSERT INTO users (id, role_id, first_name, last_name, email, phone, dob, password_hash) VALUES
+(6, 2, 'Saule', 'Zhumabay', 'saule@email.com', '+7 705 444 30 30', '1990-06-15', '$2y$12$JBV1GMrEtPbyuhJpkuX8cOPQ1eDMc9ATbgUcvyPi67Ryb.DmQT39e'),
+(7, 2, 'Nurlan', 'Iskakov', 'nurlan@email.com', '', NULL, '$2y$12$JBV1GMrEtPbyuhJpkuX8cOPQ1eDMc9ATbgUcvyPi67Ryb.DmQT39e');
+
+INSERT INTO bookings (id, user_id, service_id, master_id, booking_date, start_time, end_time, price, status) VALUES
+(10227, 6, 2, 1, CURDATE() - INTERVAL 85 DAY, '11:00', '14:00', 25000, 'completed'),
+(10228, 6, 6, 4, CURDATE() - INTERVAL 47 DAY, '15:00', '16:15', 9000,  'completed');
+
+INSERT INTO booking_history (booking_id, status, changed_by, comment)
+SELECT id, status, 3, 'Seed data' FROM bookings WHERE id IN (10227, 10228);
+
+INSERT INTO reviews (booking_id, rating, comment) VALUES (10228, 2, 'Had to wait 20 minutes.');
