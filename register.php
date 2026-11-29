@@ -1,111 +1,59 @@
 <?php
-require 'data.php';
+require 'lib/bootstrap.php';
+require 'partials/form.php';
 
 if (current_user()) {
-    header('Location: index.php');
-    exit;
+    redirect('index.php');
 }
 
 $v = ['first' => '', 'last' => '', 'email' => '', 'phone' => '', 'dob' => ''];
-$error = '';
+$errors = [];
 
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    foreach ($v as $key => $value) {
-        $v[$key] = trim($_POST[$key]);
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();
+    foreach (array_keys($v) as $key) {
+        $v[$key] = post($key);
     }
-    $password = $_POST['password'];
-    $confirm  = $_POST['confirm'];
-    $users    = load_users();
+    $password = isset($_POST['password']) && is_string($_POST['password']) ? $_POST['password'] : '';
+    $confirm  = isset($_POST['confirm']) && is_string($_POST['confirm']) ? $_POST['confirm'] : '';
+    $errors = validate_user($v) + validate_password($password, $confirm);
 
-    // проверяем, не занят ли email
-    $emailTaken = false;
-    foreach ($users as $user) {
-        if (strtolower($user['email']) == strtolower($v['email'])) {
-            $emailTaken = true;
+    if (!$errors) {
+        try {
+            query(
+                'INSERT INTO users (role_id, first_name, last_name, email, phone, dob, password_hash)
+                 VALUES (2, ?, ?, ?, ?, ?, ?)',
+                [$v['first'], $v['last'], $v['email'], $v['phone'], $v['dob'] ?: null, password_hash($password, PASSWORD_DEFAULT)]
+            );
+            redirect('login.php?registered=1');
+        } catch (mysqli_sql_exception $e) {
+            if ($e->getCode() !== 1062) { // 1062 — такой email уже есть
+                throw $e;
+            }
+            $errors['email'] = 'A user with this email already exists.';
         }
     }
-
-    if ($v['first'] == '' || $v['last'] == '' || $v['email'] == '') {
-        $error = 'Please fill in all required fields.';
-    } elseif (!filter_var($v['email'], FILTER_VALIDATE_EMAIL)) {
-        $error = 'Enter a valid email.';
-    } elseif (strlen($password) < 6) {
-        $error = 'Password must be at least 6 characters.';
-    } elseif ($password != $confirm) {
-        $error = 'Passwords do not match.';
-    } elseif ($emailTaken) {
-        $error = 'A user with this email already exists.';
-    } else {
-        $v['id']       = count($users) + 1;
-        $v['password'] = password_hash($password, PASSWORD_DEFAULT);
-        $v['role']     = 'client';
-        $users[] = $v;
-        save_users($users);
-        header('Location: login.php?registered=1');
-        exit;
-    }
 }
-?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sign up — Bloom Salon</title>
-  <link rel="stylesheet" href="css/style.css">
-</head>
-<body>
-  <header>
-    <div class="container">
-      <a href="index.php" class="logo">Bloom<span>.</span></a>
-    </div>
-  </header>
 
+$title = 'Sign up';
+require 'partials/header.php';
+?>
   <main class="form-page">
-    <form class="form-box" action="register.php" method="post">
+    <form class="form-box" action="register.php" method="post" data-validate>
+      <?= csrf_field() ?>
       <h1>Create account</h1>
-      <?php if ($error): ?>
-      <p class="error" style="display:block;margin-bottom:14px"><?= h($error) ?></p>
-      <?php endif; ?>
+      <?php form_error($errors ? 'Please correct the highlighted fields.' : ''); ?>
       <div class="row">
-        <div class="field">
-          <label for="first">First name *</label>
-          <input id="first" name="first" value="<?= h($v['first']) ?>" placeholder="Aigerim" pattern="[A-Za-zА-Яа-яЁё ]{2,}" required>
-          <span class="error">At least 2 letters</span>
-        </div>
-        <div class="field">
-          <label for="last">Last name *</label>
-          <input id="last" name="last" value="<?= h($v['last']) ?>" placeholder="Sadykova" pattern="[A-Za-zА-Яа-яЁё ]{2,}" required>
-          <span class="error">At least 2 letters</span>
-        </div>
+        <?php field('first', 'First name *', $v['first'], $errors, 'required minlength="2" maxlength="50" autocomplete="given-name"'); ?>
+        <?php field('last', 'Last name *', $v['last'], $errors, 'required minlength="2" maxlength="50" autocomplete="family-name"'); ?>
       </div>
-      <div class="field">
-        <label for="email">Email *</label>
-        <input type="email" id="email" name="email" value="<?= h($v['email']) ?>" placeholder="you@email.com" required>
-        <span class="error">Enter a valid email</span>
-      </div>
-      <div class="field">
-        <label for="phone">Phone</label>
-        <input type="tel" id="phone" name="phone" value="<?= h($v['phone']) ?>" placeholder="+7 777 123 45 67" pattern="\+?[0-9 ]{10,16}">
-        <span class="error">Invalid phone format</span>
-      </div>
-      <div class="field">
-        <label for="dob">Date of birth</label>
-        <input type="date" id="dob" name="dob" value="<?= h($v['dob']) ?>" max="2014-12-31">
-      </div>
-      <div class="field">
-        <label for="password">Password *</label>
-        <input type="password" id="password" name="password" placeholder="••••••••" minlength="6" required>
-        <span class="error">Password must be at least 6 characters</span>
-      </div>
-      <div class="field">
-        <label for="confirm">Confirm password *</label>
-        <input type="password" id="confirm" name="confirm" placeholder="••••••••" minlength="6" required>
-        <span class="error">Passwords must match</span>
-      </div>
+      <?php field('email', 'Email *', $v['email'], $errors, 'required maxlength="100" autocomplete="email" data-check-email', 'email'); ?>
+      <?php field('phone', 'Phone', $v['phone'], $errors, 'pattern="\+?[0-9 ]{10,16}" data-message="Invalid phone format." autocomplete="tel" placeholder="+7 777 123 45 67"', 'tel'); ?>
+      <?php field('dob', 'Date of birth', $v['dob'], $errors, 'min="1900-01-01" max="' . date('Y-m-d', strtotime('-12 years')) . '"', 'date'); ?>
+      <?php field('password', 'Password *', '', $errors, 'required minlength="6" maxlength="72" autocomplete="new-password"', 'password'); ?>
+      <?php field('confirm', 'Confirm password *', '', $errors, 'required data-match="password" autocomplete="new-password"', 'password'); ?>
       <button class="btn">Sign up</button>
       <p class="bottom">Already have an account? <a href="login.php">Log in</a></p>
     </form>
   </main>
-</body>
-</html>
+<?php require 'partials/footer.php'; ?>
