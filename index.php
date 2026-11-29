@@ -1,34 +1,52 @@
-<?php require 'data.php'; ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Home — Bloom Salon</title>
-  <link rel="stylesheet" href="css/style.css">
-</head>
-<body>
-  <header>
-    <div class="container">
-      <a href="index.php" class="logo">Bloom<span>.</span></a>
-      <input type="checkbox" id="menu-toggle">
-      <label for="menu-toggle" class="burger">☰</label>
-      <?php require 'nav.php'; ?>
-    </div>
-  </header>
+<?php
+require 'lib/bootstrap.php';
+require 'lib/catalog.php';
+require 'lib/booking.php';
+require 'partials/service_card.php';
 
+$me = current_user();
+// 4 самые популярные услуги (по числу записей)
+$popular = catalog_search(['q' => '', 'cat' => '', 'max' => 0, 'sort' => 'popular', 'page' => 1], 4)['items'];
+
+// ближайший визит вошедшего клиента
+$next = null;
+if ($me) {
+    $next = db_one(
+        "SELECT b.id, b.booking_date, b.start_time, s.name AS service, m.name AS master
+           FROM bookings b JOIN services s ON s.id = b.service_id JOIN masters m ON m.id = b.master_id
+          WHERE b.user_id = ? AND b.status IN ('pending', 'confirmed')
+            AND TIMESTAMP(b.booking_date, b.start_time) > NOW()
+          ORDER BY b.booking_date, b.start_time
+          LIMIT 1",
+        [(int) $me['id']]
+    );
+}
+$counts = db_one(
+    "SELECT (SELECT COUNT(*) FROM services WHERE is_active = 1) AS services,
+            (SELECT COUNT(*) FROM masters WHERE is_active = 1) AS masters,
+            (SELECT ROUND(AVG(rating), 1) FROM reviews) AS rating"
+);
+
+$title = 'Home';
+require 'partials/header.php';
+?>
   <main>
     <section class="hero">
       <div class="container">
         <img src="images/hero-tools.png" alt="Stylist tools">
         <div>
-<?php if ($me = current_user()): ?>
-          <small>Hi, <?= h($me['first']) ?></small>
+<?php if ($me): ?>
+          <small>Hi, <?= h($me['first_name']) ?></small>
 <?php else: ?>
           <small>Bloom Beauty Salon</small>
 <?php endif; ?>
           <h1>Book your<br>beauty</h1>
           <p>Choose a service, a stylist and a free slot — book your visit online in a couple of minutes.</p>
+<?php if ($next): ?>
+          <p class="next-visit">Your next visit: <b><?= h($next['service']) ?></b> with <?= h($next['master']) ?>,
+            <?= h(show_date($next['booking_date'])) ?> at <?= h(short_time($next['start_time'])) ?>.
+            <a href="profile.php#bookings">My bookings</a></p>
+<?php endif; ?>
           <div class="actions">
             <a href="booking.php" class="btn btn-outline">Book now</a>
             <a href="services.php" class="link">View services</a>
@@ -42,18 +60,18 @@
         <h2 class="section-title">Why Bloom</h2>
         <div class="features">
           <div class="feature">
-            <img class="icon" src="images/items/scissors.png" alt="Scissors">
-            <h3>Services</h3>
+            <img class="icon" src="images/items/scissors.png" alt="">
+            <h3><?= (int) $counts['services'] ?> services</h3>
             <p>Haircuts, coloring, manicure, facials and makeup.</p>
           </div>
           <div class="feature">
-            <img class="icon" src="images/items/dryer.png" alt="Hair dryer">
-            <h3>Stylists</h3>
-            <p>An experienced team — check each stylist's portfolio and rating.</p>
+            <img class="icon" src="images/items/dryer.png" alt="">
+            <h3><?= (int) $counts['masters'] ?> stylists</h3>
+            <p>An experienced team<?= $counts['rating'] ? ' with an average rating of ' . h($counts['rating']) . ' ★' : '' ?>.</p>
           </div>
           <div class="feature">
-            <img class="icon" src="images/items/comb.png" alt="Comb">
-            <h3>Schedule</h3>
+            <img class="icon" src="images/items/comb.png" alt="">
+            <h3>Online schedule</h3>
             <p>See free slots and pick a convenient date and time.</p>
           </div>
         </div>
@@ -64,71 +82,12 @@
       <div class="container">
         <h2 class="section-title">Popular services</h2>
         <div class="grid">
-        <article class="card hair">
-          <div class="card-img" style="background-image:url(images/hair2.jpg)"></div>
-          <div class="card-body">
-            <span class="tag">Hair</span>
-            <h3>Women's haircut</h3>
-            <p class="meta">Anna Lee · 60 min</p>
-            <p class="stars">★★★★★</p>
-            <p class="price">from 8 000 ₸</p>
-            <a href="details.php" class="btn btn-small">Details</a>
-          </div>
-        </article>
-        <article class="card hair">
-          <div class="card-img" style="background-image:url(images/tools.png)"></div>
-          <div class="card-body">
-            <span class="tag">Hair</span>
-            <h3>Coloring</h3>
-            <p class="meta">Anna Lee · 180 min</p>
-            <p class="stars">★★★★★</p>
-            <p class="price">from 25 000 ₸</p>
-            <a href="details.php" class="btn btn-small">Details</a>
-          </div>
-        </article>
-        <article class="card hair">
-          <div class="card-img" style="background-image:url(images/salon.png)"></div>
-          <div class="card-body">
-            <span class="tag">Hair</span>
-            <h3>Styling & curls</h3>
-            <p class="meta">Dana Kim · 45 min</p>
-            <p class="stars">★★★★☆</p>
-            <p class="price">from 6 000 ₸</p>
-            <a href="details.php" class="btn btn-small">Details</a>
-          </div>
-        </article>
-        <article class="card hair">
-          <div class="card-img" style="background-image:url(images/barber.jpg)"></div>
-          <div class="card-body">
-            <span class="tag">Hair</span>
-            <h3>Men's haircut</h3>
-            <p class="meta">Yerlan Seitov · 40 min</p>
-            <p class="stars">★★★★★</p>
-            <p class="price">from 5 000 ₸</p>
-            <a href="details.php" class="btn btn-small">Details</a>
-          </div>
-        </article>
+<?php foreach ($popular as $s) {
+    service_card($s);
+} ?>
         </div>
+        <p class="center"><a href="services.php" class="btn">All services</a></p>
       </div>
     </section>
   </main>
-
-  <footer>
-    <div class="container">
-      <p class="logo">Bloom<span>.</span></p>
-      <ul>
-        <li><a href="about.php">About</a></li>
-        <li><a href="about.php#contact">Contacts</a></li>
-        <li><a href="#">Privacy</a></li>
-        <li><a href="#">Terms</a></li>
-      </ul>
-      <ul>
-        <li><a href="#">Instagram</a></li>
-        <li><a href="#">Facebook</a></li>
-        <li><a href="#">Telegram</a></li>
-      </ul>
-      <small>© 2026 Bloom Beauty Salon. Student Project</small>
-    </div>
-  </footer>
-</body>
-</html>
+<?php require 'partials/footer.php'; ?>
