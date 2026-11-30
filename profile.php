@@ -1,164 +1,238 @@
 <?php
-require 'data.php';
+require 'lib/bootstrap.php';
+require 'lib/booking.php';
+require 'partials/form.php';
 
 $me = require_login();
-$error = '';
+$uid = (int) $me['id'];
 
-// сохранение профиля
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    $first = trim($_POST['first']);
-    $last  = trim($_POST['last']);
-    $email = trim($_POST['email']);
-    $phone = trim($_POST['phone']);
-    $users = load_users();
+$v = ['first' => $me['first_name'], 'last' => $me['last_name'], 'email' => $me['email'], 'phone' => $me['phone'], 'dob' => (string) $me['dob']];
+$errors = [];
+$pwErrors = [];
+$open = ''; // какую форму оставить раскрытой после ошибки
 
-    // email не должен быть занят другим пользователем
-    $emailTaken = false;
-    foreach ($users as $user) {
-        if (strtolower($user['email']) == strtolower($email) && $user['id'] != $me['id']) {
-            $emailTaken = true;
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();
+    $action = post('action');
+
+    if ($action === 'profile') {
+        foreach (array_keys($v) as $key) {
+            $v[$key] = post($key);
         }
-    }
-
-    if ($first == '' || $last == '' || $email == '') {
-        $error = 'Please fill in all required fields.';
-    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $error = 'Enter a valid email.';
-    } elseif ($emailTaken) {
-        $error = 'A user with this email already exists.';
+        $errors = validate_user($v, $uid);
+        if (!$errors) {
+            query(
+                'UPDATE users SET first_name = ?, last_name = ?, email = ?, phone = ?, dob = ? WHERE id = ?',
+                [$v['first'], $v['last'], $v['email'], $v['phone'], $v['dob'] ?: null, $uid]
+            );
+            flash('Profile saved.');
+            redirect('profile.php');
+        }
+        $open = 'profile';
+    } elseif ($action === 'password') {
+        $current = isset($_POST['current']) && is_string($_POST['current']) ? $_POST['current'] : '';
+        $new = isset($_POST['password']) && is_string($_POST['password']) ? $_POST['password'] : '';
+        $confirm = isset($_POST['confirm']) && is_string($_POST['confirm']) ? $_POST['confirm'] : '';
+        if (!password_verify($current, $me['password_hash'])) {
+            $pwErrors['current'] = 'Current password is incorrect.';
+        }
+        $pwErrors += validate_password($new, $confirm);
+        if (!$pwErrors && $new === $current) {
+            $pwErrors['password'] = 'The new password must be different from the current one.';
+        }
+        if (!$pwErrors) {
+            query('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), $uid]);
+            session_regenerate_id(true);
+            flash('Password changed.');
+            redirect('profile.php');
+        }
+        $open = 'password';
+    } elseif ($action === 'cancel') {
+        // запасной вариант без JavaScript (обычно отмена идёт через api/booking_status.php)
+        $error = change_booking_status(to_id(post('id')), 'cancelled', $me);
+        flash($error ?: 'Booking #' . to_id(post('id')) . ' cancelled.', $error ? 'error' : 'success');
+        redirect('profile.php#bookings');
+    } elseif ($action === 'review') {
+        $error = add_review(to_id(post('id')), to_id(post('rating')), post('comment'), $me);
+        flash($error ?: 'Thank you for your review!', $error ? 'error' : 'success');
+        redirect('profile.php#bookings');
     } else {
-        $oldName = client_name($me);
-        foreach ($users as $i => $user) {
-            if ($user['id'] == $me['id']) {
-                $users[$i]['first'] = $first;
-                $users[$i]['last']  = $last;
-                $users[$i]['email'] = $email;
-                $users[$i]['phone'] = $phone;
-                $me = $users[$i];
-            }
-        }
-        save_users($users);
-
-        // в записях клиент подписан именем — обновляем его, чтобы история не потерялась
-        $bookings = load_bookings();
-        foreach ($bookings as $i => $b) {
-            if ($b['client'] == $oldName) {
-                $bookings[$i]['client'] = client_name($me);
-                $bookings[$i]['phone']  = $phone;
-            }
-        }
-        save_bookings($bookings);
-
-        header('Location: profile.php?saved=1');
-        exit;
+        abort(400, 'Unknown action.');
     }
 }
 
-// записи этого клиента
-$mine = [];
-foreach (load_bookings() as $b) {
-    if ($b['client'] == client_name($me)) {
-        $mine[] = $b;
-    }
-}
+// история записей клиента; LEFT JOIN — отзыва может и не быть
+$bookings = db_all(
+    'SELECT b.id, b.booking_date, b.start_time, b.end_time, b.price, b.status, b.service_id,
+            s.name AS service, m.name AS master, st.label, r.rating
+       FROM bookings b
+       JOIN services s ON s.id = b.service_id
+       JOIN masters m ON m.id = b.master_id
+       JOIN booking_statuses st ON st.code = b.status
+       LEFT JOIN reviews r ON r.booking_id = b.id
+      WHERE b.user_id = ?
+      ORDER BY b.booking_date DESC, b.start_time DESC',
+    [$uid]
+);
+
+// статистика клиента одним запросом (агрегаты с условием)
+$stats = db_one(
+    "SELECT COUNT(*) AS total,
+            COALESCE(SUM(status = 'completed'), 0) AS visits,
+            COALESCE(SUM(CASE WHEN status = 'completed' THEN price END), 0) AS spent,
+            COALESCE(SUM(status IN ('pending', 'confirmed') AND booking_date >= CURDATE()), 0) AS upcoming
+       FROM bookings WHERE user_id = ?",
+    [$uid]
+);
+// любимый мастер: у кого больше всего выполненных визитов
+$favorite = db_one(
+    "SELECT m.name, COUNT(*) AS visits
+       FROM bookings b JOIN masters m ON m.id = b.master_id
+      WHERE b.user_id = ? AND b.status = 'completed'
+      GROUP BY m.id, m.name
+      ORDER BY visits DESC, MAX(b.booking_date) DESC
+      LIMIT 1",
+    [$uid]
+);
+$since = db_value('SELECT created_at FROM users WHERE id = ?', [$uid]);
+
+$title = 'Profile';
+$scripts = ['profile.js'];
+require 'partials/header.php';
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Profile — Bloom Salon</title>
-  <link rel="stylesheet" href="css/style.css">
-</head>
-<body>
-  <header>
-    <div class="container">
-      <a href="index.php" class="logo">Bloom<span>.</span></a>
-      <input type="checkbox" id="menu-toggle">
-      <label for="menu-toggle" class="burger">☰</label>
-      <?php require 'nav.php'; ?>
-    </div>
-  </header>
-
   <main class="section">
     <div class="container profile">
       <aside class="profile-card">
-        <div class="avatar" style="background-image:url(images/nails.jpg)"></div>
+        <div class="avatar avatar-letter" aria-hidden="true"><?= h(mb_strtoupper(mb_substr($me['first_name'], 0, 1))) ?></div>
         <h2><?= h(full_name($me)) ?></h2>
         <p><?= h($me['email']) ?></p>
-<?php if ($me['phone'] != ''): ?>
+<?php if ($me['phone'] !== ''): ?>
         <p><?= h($me['phone']) ?></p>
 <?php endif; ?>
-<?php if ($me['dob'] != ''): ?>
-        <p>Date of birth: <?= h(date('d.m.Y', strtotime($me['dob']))) ?></p>
+<?php if ($me['dob']): ?>
+        <p>Date of birth: <?= h(show_date($me['dob'])) ?></p>
 <?php endif; ?>
-        <a href="logout.php" class="btn btn-small">Log out</a>
+        <p>Client since <?= h(show_date($since)) ?></p>
+        <dl class="profile-stats">
+          <div><dt>Visits</dt><dd><?= (int) $stats['visits'] ?></dd></div>
+          <div><dt>Upcoming</dt><dd><?= (int) $stats['upcoming'] ?></dd></div>
+          <div><dt>Spent</dt><dd><?= h(money($stats['spent'])) ?></dd></div>
+        </dl>
+<?php if ($favorite): ?>
+        <p>Favourite stylist: <b><?= h($favorite['name']) ?></b></p>
+<?php endif; ?>
+        <a href="booking.php" class="btn btn-small">New booking</a>
       </aside>
 
-      <div>
-        <h2 class="title">My bookings</h2>
+      <div class="profile-content">
+        <h2 class="title" id="bookings">My bookings</h2>
+<?php if ($bookings): ?>
+        <div class="filters-form">
+          <label class="visually-hidden" for="status-filter">Show bookings</label>
+          <select id="status-filter">
+            <option value="">All bookings (<?= count($bookings) ?>)</option>
+            <option value="upcoming">Upcoming</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+<?php endif; ?>
         <div class="table-wrap">
-          <table>
+          <table data-sortable id="my-bookings">
             <thead>
-              <tr><th>№</th><th>Service</th><th>Stylist</th><th>Date</th><th>Status</th></tr>
+              <tr><th scope="col">№</th><th scope="col">Service</th><th scope="col">Stylist</th><th scope="col">Date</th><th scope="col">Price</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
             </thead>
             <tbody>
-<?php foreach ($mine as $r): ?>
-              <tr><td>#<?= $r['id'] ?></td><td><?= h($r['service']) ?></td><td><?= h($r['master']) ?></td><td><?= h(date('d.m.Y', strtotime($r['date'])) . ' ' . $r['time']) ?></td><td><span class="status <?= h($r['status']) ?>"><?= h($STATUSES[$r['status']]) ?></span></td></tr>
+<?php foreach ($bookings as $b):
+    $upcoming = can_cancel($b); ?>
+              <tr data-status="<?= h($b['status']) ?>"<?= $upcoming ? ' data-upcoming' : '' ?>>
+                <td data-value="<?= (int) $b['id'] ?>">#<?= (int) $b['id'] ?></td>
+                <td><a href="details.php?id=<?= (int) $b['service_id'] ?>"><?= h($b['service']) ?></a></td>
+                <td><?= h($b['master']) ?></td>
+                <td data-value="<?= h($b['booking_date'] . ' ' . $b['start_time']) ?>"><?= h(show_date($b['booking_date'])) ?> <?= h(short_time($b['start_time'])) ?></td>
+                <td data-value="<?= sprintf('%09d', (int) $b['price']) ?>"><?= h(money($b['price'])) ?></td>
+                <td><span class="status <?= h($b['status']) ?>"><?= h($b['label']) ?></span></td>
+                <td class="actions-cell">
+<?php if ($upcoming): ?>
+                  <form action="profile.php" method="post" data-cancel="<?= (int) $b['id'] ?>">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="action" value="cancel">
+                    <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
+                    <button class="btn btn-small btn-danger">Cancel</button>
+                  </form>
+<?php elseif ($b['status'] === 'completed' && $b['rating'] !== null): ?>
+                  <span class="stars" title="Your rating"><?= str_repeat('★', (int) $b['rating']) ?></span>
+<?php elseif ($b['status'] === 'completed'): ?>
+                  <details class="review-form">
+                    <summary>Leave a review</summary>
+                    <form action="profile.php" method="post" data-validate>
+                      <?= csrf_field() ?>
+                      <input type="hidden" name="action" value="review">
+                      <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
+                      <div class="field">
+                        <label for="rating-<?= (int) $b['id'] ?>">Rating *</label>
+                        <select id="rating-<?= (int) $b['id'] ?>" name="rating" required>
+                          <option value="">—</option>
+<?php for ($i = 5; $i >= 1; $i--): ?>
+                          <option value="<?= $i ?>"><?= str_repeat('★', $i) ?> <?= $i ?></option>
+<?php endfor; ?>
+                        </select>
+                        <span class="error"></span>
+                      </div>
+                      <div class="field">
+                        <label for="comment-<?= (int) $b['id'] ?>">Comment</label>
+                        <textarea id="comment-<?= (int) $b['id'] ?>" name="comment" rows="2" maxlength="500"></textarea>
+                        <span class="error"></span>
+                      </div>
+                      <button class="btn btn-small">Send</button>
+                    </form>
+                  </details>
+<?php else: ?>
+                  —
+<?php endif; ?>
+                </td>
+              </tr>
 <?php endforeach; ?>
-<?php if (!$mine): ?>
-              <tr><td colspan="5">No bookings yet. <a href="booking.php">Book now</a></td></tr>
+<?php if (!$bookings): ?>
+              <tr><td colspan="7">No bookings yet. <a href="booking.php">Book now</a></td></tr>
 <?php endif; ?>
             </tbody>
           </table>
         </div>
+        <p class="empty" id="filter-empty" hidden>No bookings in this group.</p>
 
-<?php if (isset($_GET['saved'])): ?>
-        <p style="color:#2e7d4a;margin-top:20px">Profile saved.</p>
-<?php endif; ?>
-        <details class="edit" <?= $error != '' ? 'open' : '' ?>>
+        <details class="edit"<?= $open === 'profile' ? ' open' : '' ?>>
           <summary>Edit profile</summary>
-          <form action="profile.php" method="post">
-<?php if ($error != ''): ?>
-            <p class="error" style="display:block;margin-bottom:14px"><?= h($error) ?></p>
-<?php endif; ?>
+          <form action="profile.php" method="post" data-validate>
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="profile">
+            <?php form_error($errors ? 'Please correct the highlighted fields.' : ''); ?>
             <div class="row">
-              <div class="field"><label for="fn">First name *</label><input id="fn" name="first" value="<?= h($me['first']) ?>" required></div>
-              <div class="field"><label for="ln">Last name *</label><input id="ln" name="last" value="<?= h($me['last']) ?>" required></div>
+              <?php field('first', 'First name *', $v['first'], $errors, 'required minlength="2" maxlength="50" autocomplete="given-name"'); ?>
+              <?php field('last', 'Last name *', $v['last'], $errors, 'required minlength="2" maxlength="50" autocomplete="family-name"'); ?>
             </div>
-            <div class="field">
-              <label for="em">Email *</label>
-              <input type="email" id="em" name="email" value="<?= h($me['email']) ?>" placeholder="you@email.com" required>
-              <span class="error">Enter a valid email</span>
-            </div>
-            <div class="field">
-              <label for="ph">Phone</label>
-              <input type="tel" id="ph" name="phone" value="<?= h($me['phone']) ?>" placeholder="+7 777 123 45 67" pattern="\+?[0-9 ]{10,16}">
-              <span class="error">Invalid phone format</span>
+            <?php field('email', 'Email *', $v['email'], $errors, 'required maxlength="100" autocomplete="email" data-check-email', 'email'); ?>
+            <div class="row">
+              <?php field('phone', 'Phone', $v['phone'], $errors, 'pattern="\+?[0-9 ]{10,16}" data-message="Invalid phone format." autocomplete="tel" placeholder="+7 777 123 45 67"', 'tel'); ?>
+              <?php field('dob', 'Date of birth', $v['dob'], $errors, 'min="1900-01-01" max="' . date('Y-m-d', strtotime('-12 years')) . '"', 'date'); ?>
             </div>
             <button class="btn">Save</button>
+          </form>
+        </details>
+
+        <details class="edit"<?= $open === 'password' ? ' open' : '' ?>>
+          <summary>Change password</summary>
+          <form action="profile.php" method="post" data-validate>
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="password">
+            <?php form_error($pwErrors ? 'Please correct the highlighted fields.' : ''); ?>
+            <?php field('current', 'Current password *', '', $pwErrors, 'required autocomplete="current-password"', 'password'); ?>
+            <?php field('password', 'New password *', '', $pwErrors, 'required minlength="6" maxlength="72" autocomplete="new-password"', 'password'); ?>
+            <?php field('confirm', 'Confirm new password *', '', $pwErrors, 'required data-match="password" autocomplete="new-password"', 'password'); ?>
+            <button class="btn">Change password</button>
           </form>
         </details>
       </div>
     </div>
   </main>
-
-  <footer>
-    <div class="container">
-      <p class="logo">Bloom<span>.</span></p>
-      <ul>
-        <li><a href="about.php">About</a></li>
-        <li><a href="about.php#contact">Contacts</a></li>
-        <li><a href="#">Privacy</a></li>
-        <li><a href="#">Terms</a></li>
-      </ul>
-      <ul>
-        <li><a href="#">Instagram</a></li>
-        <li><a href="#">Facebook</a></li>
-        <li><a href="#">Telegram</a></li>
-      </ul>
-      <small>© 2026 Bloom Beauty Salon. Student Project</small>
-    </div>
-  </footer>
-</body>
-</html>
+<?php require 'partials/footer.php'; ?>
