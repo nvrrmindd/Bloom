@@ -413,3 +413,10 @@ nav form { display: inline; }
 .filters-form input[type="date"] { flex: 0 1 165px; }
 .filters-form .btn { align-self: center; }
 .row-form select { width: auto; }
+
+/* админка на телефоне и планшете: широкие таблицы прокручиваются внутри блока, а не вместе со страницей */
+@media (max-width: 900px) {
+  .admin { grid-template-columns: minmax(0, 1fr); }
+  .admin-main { min-width: 0; }
+  .table-wrap { position: relative; }
+}
