@@ -1,5 +1,4 @@
 <?php
-// GET api/services.php?q=&cat=&max=&sort=&page= -> страница каталога услуг в JSON (живой поиск на services.php)
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/catalog.php';
 

@@ -1,4 +1,3 @@
-// Проверка форм в браузере (на сервере те же данные проверяются ещё раз).
 (function () {
   'use strict';
 
@@ -14,7 +13,6 @@
     if (input.required && input.value.trim() === '') return label + ' is required.';
     if (v.badInput) return 'Enter a valid value.';
     if (v.typeMismatch) return input.type === 'email' ? 'Enter a valid email.' : 'Enter a valid value.';
-    // minlength проверяем сами: браузер не отмечает значения, подставленные не с клавиатуры
     if (input.minLength > 0 && input.value !== '' && input.value.length < input.minLength) {
       return label + ' must be at least ' + input.minLength + ' characters.';
     }
@@ -34,7 +32,7 @@
   }
 
   document.querySelectorAll('form[data-validate]').forEach(function (form) {
-    form.noValidate = true; // вместо всплывающих подсказок браузера — свои сообщения под полями
+    form.noValidate = true;
     var inputs = function () {
       return Array.from(form.elements).filter(function (e) { return e.name && e.type !== 'hidden' && e.type !== 'submit'; });
     };
@@ -52,7 +50,6 @@
       }
     });
 
-    // проверяем поле после ухода из него; исправленная ошибка пропадает сразу
     form.addEventListener('focusout', function (event) {
       var input = event.target;
       if (input.name && input.value !== '') show(input, message(input, form));
@@ -62,7 +59,6 @@
       if (input.closest('.field.invalid') && !message(input, form)) show(input, '');
     });
 
-    // AJAX: свободен ли email
     var email = form.querySelector('input[data-check-email]');
     if (email) {
       email.addEventListener('change', function () {
@@ -73,7 +69,7 @@
         Bloom.api('api/check_email.php?email=' + encodeURIComponent(value)).then(function (data) {
           if (email.value === value) show(email, data.available ? '' : 'A user with this email already exists.');
         }).catch(function () {
-          box.textContent = ''; // проверка недоступна: сервер всё равно проверит при отправке
+          box.textContent = '';
         }).then(function () {
           email.closest('.field').classList.remove('checking');
         });

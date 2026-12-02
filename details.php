@@ -11,7 +11,6 @@ $id = (int) $service['id'];
 $features = db_all('SELECT feature FROM service_features WHERE service_id = ? ORDER BY id', [$id]);
 $masters = masters_for_service($id);
 
-// средняя оценка и число отзывов по услуге
 $stats = db_one(
     'SELECT AVG(r.rating) AS rating, COUNT(r.id) AS reviews
        FROM bookings b JOIN reviews r ON r.booking_id = b.id
@@ -20,7 +19,6 @@ $stats = db_one(
 );
 $rating = $stats['rating'] === null ? null : (float) $stats['rating'];
 
-// последние отзывы: имя клиента сокращаем до «Имя Ф.»
 $reviews = db_all(
     'SELECT r.rating, r.comment, r.created_at, u.first_name, LEFT(u.last_name, 1) AS initial, m.name AS master
        FROM reviews r

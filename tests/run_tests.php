@@ -1,12 +1,4 @@
 <?php
-// Автоматические тесты Bloom. Запуск из папки проекта:
-//
-//     php tests/run_tests.php
-//
-// Скрипт создаёт отдельную базу bloom_test из database/schema.sql + seed.sql (рабочая bloom_db не трогается),
-// проверяет бизнес-логику напрямую (часть A) и сайт через HTTP на встроенном сервере PHP (часть B),
-// затем удаляет тестовую базу. Настройки подключения — те же переменные BLOOM_DB_*, что и в config.php.
-// Флаг --keep оставляет базу bloom_test для просмотра.
 
 if (PHP_SAPI !== 'cli') {
     http_response_code(403);
@@ -23,8 +15,6 @@ require $root . '/lib/catalog.php';
 require $root . '/lib/admin.php';
 require $root . '/lib/reports.php';
 restore_exception_handler();
-
-/* ---------- мини-фреймворк ---------- */
 
 $results = [];
 function test($id, $name, callable $fn)
@@ -51,8 +41,6 @@ function same($expected, $actual, $what)
 {
     check($expected === $actual, "$what: expected " . var_export($expected, true) . ', got ' . var_export($actual, true));
 }
-
-/* ---------- тестовая база ---------- */
 
 function create_test_db($root, $name)
 {
@@ -83,10 +71,8 @@ function user_row($email)
 $aigerim = user_row('aigerim@email.com');
 $timur = user_row('timur@email.com');
 
-// ближайший день, когда салон открыт и мастер Anna Lee (id 1) свободен весь день
 $day = date('Y-m-d', strtotime('+20 days'));
 
-/* ======================= A. Бизнес-логика ======================= */
 echo "\nA. Business logic (direct calls)\n";
 
 test('A1', 'Registration validation rejects bad data and duplicate email', function () {
@@ -122,7 +108,7 @@ test('A4', 'Transaction prevents double booking of the same stylist and time', f
     $master = ['id' => 1];
     $first = create_booking($aigerim, $service, $master, $day, '12:00', '');
     check($first > 0, 'first booking must be created');
-    $second = create_booking($timur, $service, $master, $day, '12:30', ''); // пересекается с 12:00–13:00
+    $second = create_booking($timur, $service, $master, $day, '12:30', '');
     same(null, $second, 'overlapping booking');
     check(!in_array('12:00', free_slots(1, $day, 60), true), '12:00 must disappear from free slots');
     check(in_array('13:00', free_slots(1, $day, 60), true), '13:00 must stay free (boundary: ends exactly at start)');
@@ -164,7 +150,7 @@ test('A8', 'Saving a service is atomic: a failing step rolls everything back', f
              'image' => 'images/salon.png', 'is_active' => 1, 'masters' => [999], 'features' => "One\nTwo"];
     $failed = false;
     try {
-        save_service($data, 0); // мастера 999 нет -> ошибка внешнего ключа на втором шаге
+        save_service($data, 0);
     } catch (mysqli_sql_exception $e) {
         $failed = true;
     }
@@ -227,7 +213,6 @@ test('A13', 'All SQL reports run and agree with direct queries', function () {
     check(abs($share - 100) < 0.5, "category shares must add up to 100%, got $share");
 });
 
-/* ======================= B. HTTP ======================= */
 echo "\nB. HTTP requests to the running site\n";
 
 $port = 8800 + random_int(0, 99);
@@ -245,7 +230,6 @@ register_shutdown_function(function () use ($server) {
 usleep(700000);
 define('BASE', "http://127.0.0.1:$port/");
 
-// HTTP-клиент со своими cookies (отдельная сессия)
 class Browser
 {
     private $jar;
@@ -294,7 +278,6 @@ class Browser
         return $this->request('POST', $path, json_encode($data), ['Content-Type: application/json', 'X-CSRF-Token: ' . $this->csrf()]);
     }
 
-    // CSRF-токен текущей сессии из <meta name="csrf-token">
     public function csrf()
     {
         $html = (new self())->copyFrom($this)->get('index.php')->body;
@@ -409,8 +392,6 @@ test('B10', 'Service files are not served to the browser', function () use ($gue
         check(in_array($guest->code, [403, 404], true), "$file must be blocked, got HTTP {$guest->code}");
     }
 });
-
-/* ---------- итог ---------- */
 
 proc_terminate($server);
 $passed = count(array_filter($results, function ($r) { return $r[2]; }));

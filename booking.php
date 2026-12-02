@@ -6,7 +6,6 @@ $me = require_login();
 
 $v = ['service' => get('service'), 'master' => get('master'), 'date' => get('date'), 'time' => '', 'note' => '', 'phone' => ''];
 
-// пришли со страницы мастера: выбираем первую услугу, которую он выполняет
 if ($v['service'] === '' && to_id($v['master'])) {
     $v['service'] = (string) db_value(
         'SELECT ms.service_id FROM master_services ms JOIN services s ON s.id = ms.service_id
@@ -16,7 +15,7 @@ if ($v['service'] === '' && to_id($v['master'])) {
 }
 
 $errors = [];
-$needPhone = $me['phone'] === ''; // телефон нужен салону для связи; если его нет в профиле — спрашиваем
+$needPhone = $me['phone'] === '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
@@ -36,12 +35,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($id) {
             redirect('confirm.php?id=' . $id);
         }
-        // время заняли между проверкой и сохранением, или у клиента уже есть запись на это время
         $errors['time'] = 'This time has just been taken or overlaps your other booking. Choose another slot.';
     }
 }
 
-// данные для выпадающих списков
 $services = db_all(
     'SELECT s.id, s.name, s.duration_min, s.price, c.name AS category
        FROM services s JOIN categories c ON c.id = s.category_id
@@ -57,7 +54,6 @@ if ($selected && to_id($v['master']) && valid_date($v['date'])
     $slots = free_slots(to_id($v['master']), $v['date'], (int) $selected['duration_min']);
 }
 
-// <select> с подписью и местом для ошибки (как field() в partials/form.php)
 function select_open($id, $label, $errors, $attrs = '')
 {
     $error = $errors[$id] ?? '';

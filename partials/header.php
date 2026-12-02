@@ -1,14 +1,11 @@
 <?php
-// Общая шапка. Перед подключением можно задать $title и $scripts (список файлов из js/).
 $title = $title ?? 'Bloom Salon';
 $me    = null;
 try {
     $me = current_user();
 } catch (Throwable $e) {
-    // при недоступной базе показываем меню гостя
 }
 $cur = basename($_SERVER['SCRIPT_NAME']);
-// у вложенных страниц подсвечиваем родительский пункт меню
 $parents = ['details.php' => 'services.php', 'confirm.php' => 'booking.php'];
 foreach (['admin_services.php', 'admin_categories.php', 'admin_masters.php', 'admin_bookings.php', 'admin_users.php', 'reports.php'] as $p) {
     $parents[$p] = 'admin.php';

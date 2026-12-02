@@ -1,5 +1,4 @@
 <?php
-// Общий каркас страниц админ-панели: шапка сайта, боковое меню, пагинация.
 
 const ADMIN_MENU = [
     'admin.php'            => 'Dashboard',
@@ -50,7 +49,6 @@ function admin_pagination($file, array $f, array $result)
     echo '</nav>';
 }
 
-// выпадающий список с подписью и местом для ошибки
 function select_field($id, $label, array $options, $value, $errors, $attrs = '')
 {
     $error = $errors[$id] ?? '';
@@ -67,7 +65,6 @@ function select_field($id, $label, array $options, $value, $errors, $attrs = '')
     <?php
 }
 
-// группа чекбоксов (мастера услуги / услуги мастера)
 function checkbox_group($name, $legend, array $options, array $checked, $errors)
 {
     $error = $errors[$name] ?? '';

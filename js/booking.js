@@ -1,4 +1,3 @@
-// Форма записи: при выборе услуги подгружаются её мастера, при выборе мастера и даты — свободное время (AJAX + JSON).
 (function () {
   'use strict';
 
@@ -59,7 +58,6 @@
     return Bloom.api(url, { signal: controller.signal });
   }
 
-  // услуга изменилась -> новый список мастеров
   function loadMasters() {
     updateSummary();
     fillSelect(time, [], '—');
@@ -80,7 +78,6 @@
     });
   }
 
-  // мастер или дата изменились -> свободное время
   function loadSlots() {
     if (!service.value || !master.value || !date.value) {
       fillSelect(time, [], '—');
@@ -111,7 +108,6 @@
   date.addEventListener('change', loadSlots);
   time.addEventListener('change', updateSummary);
 
-  // после возврата формы с ошибкой или прихода со ссылки с выбранными полями
   if (service.value && master.value && date.value && time.options.length <= 1) loadSlots();
   updateSummary();
 })();

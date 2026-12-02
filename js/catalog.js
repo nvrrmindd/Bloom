@@ -1,4 +1,3 @@
-// Каталог услуг: поиск, фильтр, сортировка и пагинация без перезагрузки страницы (AJAX + JSON).
 (function () {
   'use strict';
 
@@ -15,11 +14,10 @@
   function el(tag, className, text) {
     var node = document.createElement(tag);
     if (className) node.className = className;
-    if (text !== undefined) node.textContent = text; // textContent: данные не превращаются в HTML (защита от XSS)
+    if (text !== undefined) node.textContent = text;
     return node;
   }
 
-  // карточка услуги — та же разметка, что в partials/service_card.php
   function card(s) {
     var article = el('article', 'card ' + s.cat);
     var img = el('img', 'card-img');
@@ -65,7 +63,7 @@
   }
 
   function load(page) {
-    if (controller) controller.abort(); // отменяем предыдущий запрос, если пользователь продолжает печатать
+    if (controller) controller.abort();
     controller = new AbortController();
     var query = params(page).toString();
     loading.hidden = false;
@@ -87,7 +85,6 @@
     });
   }
 
-  // поиск при вводе (с небольшой задержкой), фильтры — сразу
   form.elements.q.addEventListener('input', function () {
     clearTimeout(timer);
     timer = setTimeout(function () { load(1); }, 300);

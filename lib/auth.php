@@ -1,5 +1,4 @@
 <?php
-// Вход, выход и права доступа. Роль всегда берётся из базы, а не из браузера.
 
 function current_user()
 {
@@ -30,7 +29,7 @@ function full_name($user)
 
 function login_user($id)
 {
-    session_regenerate_id(true); // новый идентификатор сессии: защита от session fixation
+    session_regenerate_id(true);
     $_SESSION['user_id'] = (int) $id;
     unset($_SESSION['csrf']);
 }
@@ -43,7 +42,6 @@ function logout_user()
     session_destroy();
 }
 
-// страница только для вошедших
 function require_login()
 {
     $user = current_user();
@@ -56,7 +54,6 @@ function require_login()
     return $user;
 }
 
-// страница только для администратора
 function require_admin()
 {
     $user = require_login();

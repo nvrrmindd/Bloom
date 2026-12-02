@@ -3,7 +3,6 @@ require 'lib/bootstrap.php';
 require 'lib/booking.php';
 
 $me = require_login();
-// чужую запись не показываем: для клиента её как будто нет
 $booking = find_booking(to_id(get('id')), $me);
 if (!$booking) {
     abort(404, 'Booking not found.');

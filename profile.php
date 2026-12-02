@@ -9,7 +9,7 @@ $uid = (int) $me['id'];
 $v = ['first' => $me['first_name'], 'last' => $me['last_name'], 'email' => $me['email'], 'phone' => $me['phone'], 'dob' => (string) $me['dob']];
 $errors = [];
 $pwErrors = [];
-$open = ''; // какую форму оставить раскрытой после ошибки
+$open = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
@@ -48,7 +48,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $open = 'password';
     } elseif ($action === 'cancel') {
-        // запасной вариант без JavaScript (обычно отмена идёт через api/booking_status.php)
         $error = change_booking_status(to_id(post('id')), 'cancelled', $me);
         flash($error ?: 'Booking #' . to_id(post('id')) . ' cancelled.', $error ? 'error' : 'success');
         redirect('profile.php#bookings');
@@ -61,7 +60,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// история записей клиента; LEFT JOIN — отзыва может и не быть
 $bookings = db_all(
     'SELECT b.id, b.booking_date, b.start_time, b.end_time, b.price, b.status, b.service_id,
             s.name AS service, m.name AS master, st.label, r.rating
@@ -75,7 +73,6 @@ $bookings = db_all(
     [$uid]
 );
 
-// статистика клиента одним запросом (агрегаты с условием)
 $stats = db_one(
     "SELECT COUNT(*) AS total,
             COALESCE(SUM(status = 'completed'), 0) AS visits,
@@ -84,7 +81,6 @@ $stats = db_one(
        FROM bookings WHERE user_id = ?",
     [$uid]
 );
-// любимый мастер: у кого больше всего выполненных визитов
 $favorite = db_one(
     "SELECT m.name, COUNT(*) AS visits
        FROM bookings b JOIN masters m ON m.id = b.master_id

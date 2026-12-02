@@ -17,7 +17,6 @@ require 'partials/header.php';
 
   <main class="section">
     <div class="container">
-      <!-- без JS форма работает обычным GET-запросом; js/catalog.js обновляет результаты без перезагрузки -->
       <form class="search-bar" action="services.php" method="get" role="search" id="catalog-form">
         <label class="visually-hidden" for="q">Search</label>
         <input type="search" id="q" name="q" value="<?= h($f['q']) ?>" maxlength="60" placeholder="Search a service or stylist..." autocomplete="off">

@@ -2,7 +2,6 @@
 require 'lib/bootstrap.php';
 require 'lib/booking.php';
 
-// мастера: услуги, средняя оценка, число отзывов и выполненных визитов
 $masters = db_all(
     "SELECT m.id, m.name, m.title, m.photo,
             GROUP_CONCAT(DISTINCT s.name ORDER BY s.name SEPARATOR ', ') AS services,
@@ -17,7 +16,6 @@ $masters = db_all(
       ORDER BY m.name"
 );
 
-// расписание на выбранный день (по умолчанию — сегодня)
 $day = get('date');
 if (!valid_date($day)) {
     $day = date('Y-m-d');
@@ -28,7 +26,6 @@ $bookings = db_all(
       WHERE booking_date = ? AND status <> 'cancelled'",
     [$day]
 );
-// занят ли мастер в течение часа [h, h+60)
 function hour_busy($bookings, $masterId, $h)
 {
     foreach ($bookings as $b) {

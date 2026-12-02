@@ -1,5 +1,4 @@
 <?php
-// GET api/reports.php?from=2026-09-01&to=2026-12-31 -> все SQL-отчёты за период в JSON (только администратор)
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/admin.php';
 require __DIR__ . '/../lib/reports.php';

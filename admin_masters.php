@@ -42,7 +42,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// мастера со статистикой: LEFT JOIN, потому что у нового мастера может не быть записей и отзывов
 $masters = db_all(
     "SELECT m.id, m.name, m.title, m.photo, m.is_active,
             (SELECT COUNT(*) FROM master_services ms WHERE ms.master_id = m.id) AS services,

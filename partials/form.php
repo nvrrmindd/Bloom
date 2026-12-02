@@ -1,5 +1,4 @@
 <?php
-// Поле формы с подписью и местом для сообщения об ошибке (сервер и js/validation.js).
 function field($id, $label, $value, $errors, $attrs = '', $type = 'text')
 {
     $error = $errors[$id] ?? '';
@@ -12,7 +11,6 @@ function field($id, $label, $value, $errors, $attrs = '', $type = 'text')
     <?php
 }
 
-// общий блок ошибки над формой
 function form_error($message)
 {
     if ($message) {

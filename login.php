@@ -14,7 +14,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email    = post('email');
     $password = isset($_POST['password']) && is_string($_POST['password']) ? $_POST['password'] : '';
 
-    // защита от подбора пароля: после 5 ошибок пауза 1 минута
     $fails = $_SESSION['login_fails'] ?? ['count' => 0, 'time' => 0];
     if ($fails['count'] >= 5 && time() - $fails['time'] < 60) {
         $error = 'Too many attempts. Wait a minute and try again.';
@@ -26,13 +25,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             [$email]
         );
         if (!$user || !password_verify($password, $user['password_hash'])) {
-            // одно и то же сообщение, чтобы нельзя было узнать, существует ли email
             $error = 'Invalid email or password.';
             $_SESSION['login_fails'] = ['count' => $fails['count'] + 1, 'time' => time()];
         } else {
             unset($_SESSION['login_fails']);
             login_user($user['id']);
-            redirect('index.php'); // после входа все попадают на главную; админ открывает панель из меню
+            redirect('index.php');
         }
     }
 }

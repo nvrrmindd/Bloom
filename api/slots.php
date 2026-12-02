@@ -1,6 +1,4 @@
 <?php
-// GET api/slots.php?service=ID[&master=ID&date=YYYY-MM-DD]
-// -> мастера, которые выполняют услугу, и (если выбраны мастер и дата) свободное время начала записи
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/booking.php';
 

@@ -1,11 +1,8 @@
--- Тестовые данные. Выполнять после schema.sql.
--- Даты записей считаются от сегодняшнего дня, чтобы отчёты и расписание всегда были наполнены.
 USE bloom_db;
 SET NAMES utf8mb4;
 
 INSERT INTO roles (id, name) VALUES (1, 'admin'), (2, 'client');
 
--- пароли: клиенты — bloom123, администратор — admin123 (в базе только bcrypt-хеши)
 INSERT INTO users (id, role_id, first_name, last_name, email, phone, dob, password_hash) VALUES
 (1, 2, 'Aigerim', 'Sadykova', 'aigerim@email.com', '+7 777 555 11 22', '2002-04-12', '$2y$12$JBV1GMrEtPbyuhJpkuX8cOPQ1eDMc9ATbgUcvyPi67Ryb.DmQT39e'),
 (2, 2, 'Timur',   'Akhmetov', 'timur@email.com',   '+7 777 555 33 44', NULL,         '$2y$12$JBV1GMrEtPbyuhJpkuX8cOPQ1eDMc9ATbgUcvyPi67Ryb.DmQT39e'),
@@ -94,7 +91,6 @@ INSERT INTO reviews (booking_id, rating, comment) VALUES
 (10218, 4, 'Good as always.'),
 (10219, 3, 'Chipped after a week.');
 
--- клиенты для отчётов: давно не приходила (отчёт «Clients to win back») и новый клиент без записей (LEFT JOIN)
 INSERT INTO users (id, role_id, first_name, last_name, email, phone, dob, password_hash) VALUES
 (6, 2, 'Saule', 'Zhumabay', 'saule@email.com', '+7 705 444 30 30', '1990-06-15', '$2y$12$JBV1GMrEtPbyuhJpkuX8cOPQ1eDMc9ATbgUcvyPi67Ryb.DmQT39e'),
 (7, 2, 'Nurlan', 'Iskakov', 'nurlan@email.com', '', NULL, '$2y$12$JBV1GMrEtPbyuhJpkuX8cOPQ1eDMc9ATbgUcvyPi67Ryb.DmQT39e');

@@ -1,10 +1,7 @@
 <?php
-// Каталог услуг: поиск, фильтр, сортировка и пагинация.
-// Используется страницей services.php, главной и JSON-эндпоинтом api/services.php.
 
 const CATALOG_PER_PAGE = 6;
 
-// допустимые варианты сортировки: значение из формы -> ORDER BY (только из этого списка, не от пользователя)
 const CATALOG_SORTS = [
     'popular'    => ['Most popular', 'bookings DESC, s.name'],
     'rating'     => ['Top rated', 'AVG(r.rating) IS NULL, AVG(r.rating) DESC, COUNT(r.id) DESC, s.name'],
@@ -13,7 +10,6 @@ const CATALOG_SORTS = [
     'name'       => ['Name A–Z', 's.name'],
 ];
 
-// фильтр по максимальной цене
 const CATALOG_PRICES = [5000 => 'up to 5 000 ₸', 10000 => 'up to 10 000 ₸', 20000 => 'up to 20 000 ₸'];
 
 function categories()
@@ -21,7 +17,6 @@ function categories()
     return db_all('SELECT slug, name FROM categories ORDER BY id');
 }
 
-// параметры фильтра из GET с приведением к допустимым значениям
 function catalog_filters()
 {
     $cat = get('cat');
@@ -37,7 +32,6 @@ function catalog_filters()
     ];
 }
 
-// поиск услуг; возвращает ['items' => [...], 'total' => N, 'page' => N, 'pages' => N]
 function catalog_search(array $f, $perPage = CATALOG_PER_PAGE)
 {
     $where = ['s.is_active = 1'];
@@ -51,7 +45,6 @@ function catalog_search(array $f, $perPage = CATALOG_PER_PAGE)
         $params[] = $f['max'];
     }
     if ($f['q'] !== '') {
-        // ищем по названию, описанию и имени мастера (подзапрос EXISTS)
         $like = '%' . addcslashes($f['q'], '%_\\') . '%';
         $where[] = '(s.name LIKE ? OR s.description LIKE ? OR EXISTS (
                         SELECT 1 FROM master_services ms JOIN masters m ON m.id = ms.master_id
@@ -94,7 +87,6 @@ function catalog_search(array $f, $perPage = CATALOG_PER_PAGE)
     return ['items' => $items, 'total' => $total, 'page' => $page, 'pages' => $pages];
 }
 
-// данные услуги для JSON-ответа
 function service_json($s)
 {
     return [
@@ -112,7 +104,6 @@ function service_json($s)
     ];
 }
 
-// ссылка на страницу каталога с текущими фильтрами
 function catalog_url(array $f, $page)
 {
     $q = array_filter(['q' => $f['q'], 'cat' => $f['cat'], 'max' => $f['max'] ?: '', 'sort' => $f['sort'] === 'popular' ? '' : $f['sort']]);

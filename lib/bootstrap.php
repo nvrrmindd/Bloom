@@ -1,13 +1,11 @@
 <?php
-// Подключается первой строкой на каждой странице: настройки, база, сессия, общие функции.
 require __DIR__ . '/../config.php';
 require __DIR__ . '/db.php';
 require __DIR__ . '/helpers.php';
 require __DIR__ . '/auth.php';
 
-ini_set('display_errors', '0'); // посетитель не должен видеть технические подробности
+ini_set('display_errors', '0');
 
-// любая непойманная ошибка (в том числе базы данных) -> понятная страница, детали в лог
 set_exception_handler(function ($e) {
     error_log('Bloom: ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());
     $message = $e instanceof mysqli_sql_exception

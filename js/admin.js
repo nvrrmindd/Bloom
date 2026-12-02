@@ -1,12 +1,11 @@
-// Админ-панель: смена статуса записи без перезагрузки (AJAX к api/booking_status.php).
-// Без JavaScript та же форма отправляется обычным POST на admin_bookings.php.
+
 (function () {
   'use strict';
 
   document.querySelectorAll('form[data-status-form]').forEach(function (form) {
     var select = form.querySelector('select[name="status"]');
     var button = form.querySelector('button');
-    var saved = select.value; // последнее сохранённое значение — вернём его при ошибке
+    var saved = select.value;
     var label = button.textContent;
 
     form.addEventListener('submit', function (event) {

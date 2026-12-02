@@ -1,10 +1,4 @@
 <?php
-// SQL-отчёты для администратора. Каждый отчёт — один запрос с параметрами (период дат).
-// Отчёты показываются на reports.php и отдаются в JSON через api/reports.php.
-//
-// cols: столбец результата => [заголовок, формат]; форматы: text, int, money, pct, rating, date, month
-// bar:  столбец, по которому рисуется полоска (доля от максимума в отчёте)
-// params: какие значения подставить вместо ? по порядку (from / to — границы периода)
 
 const REPORTS = [
     'revenue_by_month' => [
@@ -221,7 +215,6 @@ HAVING MAX(b.booking_date) < CURDATE() - INTERVAL 30 DAY
     ],
 ];
 
-// период из GET; по умолчанию — последние 90 дней и 30 дней вперёд
 function report_period()
 {
     $from = get('from');
@@ -244,7 +237,6 @@ function run_report($key, array $period)
     return db_all($r['sql'], $params);
 }
 
-// значение ячейки в нужном виде (для HTML и JSON одинаково)
 function report_cell($value, $format)
 {
     if ($value === null) {
@@ -268,7 +260,6 @@ function report_cell($value, $format)
     }
 }
 
-// отчёт целиком: заголовки, строки (отформатированные) и ширина полосок
 function report_data($key, array $period)
 {
     $r = REPORTS[$key];

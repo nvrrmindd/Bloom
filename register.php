@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             redirect('login.php?registered=1');
         } catch (mysqli_sql_exception $e) {
-            if ($e->getCode() !== 1062) { // 1062 — такой email уже есть
+            if ($e->getCode() !== 1062) {
                 throw $e;
             }
             $errors['email'] = 'A user with this email already exists.';

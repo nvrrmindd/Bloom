@@ -1,6 +1,5 @@
 <?php
 require __DIR__ . '/lib/bootstrap.php';
-// <base> нужен, чтобы стили и ссылки работали при любом неверном адресе
 $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/') . '/';
 http_response_code(404);
 ?>

@@ -1,12 +1,7 @@
 <?php
-// Логика админ-панели: проверка и сохранение услуг, категорий, мастеров, пользователей и записей.
-// Страницы admin_*.php только вызывают эти функции; права проверяются на каждой странице через require_admin().
 
 const ADMIN_PER_PAGE = 10;
 
-/* ---------- общее ---------- */
-
-// картинки из папки images/ для выпадающих списков (путь берётся только из этого списка)
 function admin_images()
 {
     $files = glob(__DIR__ . '/../images/*.{jpg,jpeg,png,webp}', GLOB_BRACE) ?: [];
@@ -18,7 +13,6 @@ function admin_images()
     return $list;
 }
 
-// массив id из POST (чекбоксы name="x[]"); мусор отбрасывается
 function post_ids($key)
 {
     $ids = [];
@@ -30,7 +24,6 @@ function post_ids($key)
     return array_values(array_unique($ids));
 }
 
-// сколько из переданных id реально есть в таблице (имя таблицы — только из кода, не от пользователя)
 function count_existing($table, array $ids)
 {
     if (!$ids) {
@@ -40,11 +33,8 @@ function count_existing($table, array $ids)
     return (int) db_value("SELECT COUNT(*) FROM $table WHERE id IN ($marks)", $ids);
 }
 
-/* ---------- категории ---------- */
-
 function admin_categories()
 {
-    // LEFT JOIN: категории без услуг тоже показываются (с нулём)
     return db_all(
         'SELECT c.id, c.slug, c.name, COUNT(s.id) AS services, COALESCE(SUM(s.is_active), 0) AS active
            FROM categories c LEFT JOIN services s ON s.category_id = c.id
@@ -80,7 +70,6 @@ function save_category(array $d, $id = 0)
     return db()->insert_id;
 }
 
-// удалить можно только пустую категорию; возвращает текст ошибки или ''
 function delete_category($id)
 {
     if (!db_value('SELECT COUNT(*) FROM categories WHERE id = ?', [(int) $id])) {
@@ -94,9 +83,6 @@ function delete_category($id)
     return '';
 }
 
-/* ---------- услуги ---------- */
-
-// данные формы услуги из POST
 function service_form_data()
 {
     return [
@@ -152,13 +138,11 @@ function validate_service(array $d, $id = 0)
     return $errors;
 }
 
-// «что входит в услугу»: по одной строке, пустые строки отбрасываются
 function feature_lines($text)
 {
     return array_values(array_filter(array_map('trim', preg_split('/\R/', (string) $text)), 'strlen'));
 }
 
-// создать или изменить услугу вместе с мастерами и пунктами — одной транзакцией
 function save_service(array $d, $id = 0)
 {
     return transaction(function () use ($d, $id) {
@@ -189,7 +173,6 @@ function save_service(array $d, $id = 0)
     });
 }
 
-// услуга для формы редактирования (с мастерами и пунктами) или null
 function load_service($id)
 {
     $s = db_one('SELECT * FROM services WHERE id = ?', [(int) $id]);
@@ -210,8 +193,6 @@ function load_service($id)
     ];
 }
 
-// услугу с историей записей не удаляем (записи ссылаются на неё) — только скрываем из каталога.
-// возвращает ['ok' => bool, 'message' => текст]
 function delete_service($id)
 {
     if (!db_value('SELECT COUNT(*) FROM services WHERE id = ?', [(int) $id])) {
@@ -221,11 +202,9 @@ function delete_service($id)
         query('UPDATE services SET is_active = 0 WHERE id = ?', [(int) $id]);
         return ['ok' => true, 'message' => 'The service has bookings, so it was hidden from the catalog instead of being deleted.'];
     }
-    query('DELETE FROM services WHERE id = ?', [(int) $id]); // master_services и service_features удалятся каскадом
+    query('DELETE FROM services WHERE id = ?', [(int) $id]);
     return ['ok' => true, 'message' => 'Service deleted.'];
 }
-
-/* ---------- мастера ---------- */
 
 function master_form_data()
 {
@@ -324,14 +303,11 @@ function delete_master($id)
     return ['ok' => true, 'message' => 'Stylist deleted.'];
 }
 
-/* ---------- пользователи ---------- */
-
 function admin_count()
 {
     return (int) db_value("SELECT COUNT(*) FROM users u JOIN roles r ON r.id = u.role_id WHERE r.name = 'admin'");
 }
 
-// сменить роль; нельзя менять роль самому себе и оставлять сайт без администратора
 function set_user_role($id, $role, $me)
 {
     $user = db_one('SELECT u.id, r.name AS role FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ?', [(int) $id]);
@@ -352,7 +328,6 @@ function set_user_role($id, $role, $me)
     return '';
 }
 
-// удалить пользователя (его записи и отзывы удалятся каскадом)
 function delete_user($id, $me)
 {
     $user = db_one('SELECT u.id, r.name AS role FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ?', [(int) $id]);
@@ -381,7 +356,6 @@ function admin_users($q, $page)
     $total = (int) db_value("SELECT COUNT(*) FROM users u WHERE $where", $params);
     $pages = max(1, (int) ceil($total / ADMIN_PER_PAGE));
     $page = min(max(1, $page), $pages);
-    // LEFT JOIN + агрегаты: у нового клиента может не быть записей
     $rows = db_all(
         "SELECT u.id, u.first_name, u.last_name, u.email, u.phone, u.created_at, r.name AS role,
                 COUNT(b.id) AS bookings,
@@ -398,8 +372,6 @@ function admin_users($q, $page)
     );
     return ['items' => $rows, 'total' => $total, 'page' => $page, 'pages' => $pages];
 }
-
-/* ---------- записи ---------- */
 
 function booking_filters()
 {
@@ -482,11 +454,10 @@ function delete_booking($id)
     if (!db_value('SELECT COUNT(*) FROM bookings WHERE id = ?', [(int) $id])) {
         return 'Booking not found.';
     }
-    query('DELETE FROM bookings WHERE id = ?', [(int) $id]); // история и отзыв удалятся каскадом
+    query('DELETE FROM bookings WHERE id = ?', [(int) $id]);
     return '';
 }
 
-// ссылка на ту же страницу с текущими фильтрами и другой страницей пагинации
 function page_url($file, array $f, $page)
 {
     $q = array_filter($f, function ($v) { return $v !== '' && $v !== 0; });

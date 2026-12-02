@@ -1,4 +1,3 @@
-// Профиль: фильтр записей по статусу без перезагрузки страницы.
 (function () {
   'use strict';
 
@@ -23,7 +22,6 @@
 
   filter.addEventListener('change', apply);
 
-  // после отмены записи через AJAX (js/app.js) строка больше не «предстоящая»
   table.addEventListener('submit', function (event) {
     var row = event.target.closest('tr');
     if (!row || !event.target.hasAttribute('data-cancel')) return;

@@ -1,10 +1,9 @@
 <?php
-// Бизнес-логика записи: рабочие часы, свободное время мастера, создание и отмена записи, отзывы.
 
 const OPEN_TIME = '10:00';
 const CLOSE_TIME = '20:00';
-const SLOT_STEP = 30;        // шаг начала записи, минут
-const MAX_DAYS_AHEAD = 60;   // насколько вперёд можно записаться
+const SLOT_STEP = 30;
+const MAX_DAYS_AHEAD = 60;
 
 function to_minutes($time)
 {
@@ -27,7 +26,6 @@ function last_booking_day()
     return date('Y-m-d', strtotime('+' . MAX_DAYS_AHEAD . ' days'));
 }
 
-// активная услуга или null
 function find_service($id)
 {
     return db_one(
@@ -37,7 +35,6 @@ function find_service($id)
     );
 }
 
-// активные мастера, которые выполняют услугу, с их средней оценкой
 function masters_for_service($serviceId)
 {
     return db_all(
@@ -50,7 +47,6 @@ function masters_for_service($serviceId)
     );
 }
 
-// занятые интервалы мастера в день (отменённые записи не считаются)
 function busy_intervals($masterId, $date)
 {
     return db_all(
@@ -61,7 +57,6 @@ function busy_intervals($masterId, $date)
     );
 }
 
-// свободное время начала записи у мастера на дату для услуги длительностью $duration минут
 function free_slots($masterId, $date, $duration)
 {
     if (!valid_date($date) || $date < date('Y-m-d') || $date > last_booking_day()) {
@@ -71,7 +66,6 @@ function free_slots($masterId, $date, $duration)
     foreach (busy_intervals($masterId, $date) as $b) {
         $busy[] = [to_minutes($b['start_time']), to_minutes($b['end_time'])];
     }
-    // сегодня нельзя записаться на уже прошедшее время
     $earliest = $date === date('Y-m-d') ? to_minutes(date('H:i')) + 1 : 0;
 
     $slots = [];
@@ -82,7 +76,7 @@ function free_slots($masterId, $date, $duration)
         $end = $start + $duration;
         $free = true;
         foreach ($busy as [$bs, $be]) {
-            if ($start < $be && $end > $bs) { // интервалы пересекаются
+            if ($start < $be && $end > $bs) {
                 $free = false;
                 break;
             }
@@ -94,7 +88,6 @@ function free_slots($masterId, $date, $duration)
     return $slots;
 }
 
-// проверка данных формы записи; возвращает [ошибки, услуга, мастер]
 function validate_booking(array $v)
 {
     $errors = [];
@@ -142,17 +135,14 @@ function validate_booking(array $v)
     return [$errors, $service, $master];
 }
 
-// создаёт запись в транзакции; возвращает id или null, если время успели занять
 function create_booking($user, $service, $master, $date, $time, $note)
 {
     $start = $time . ':00';
     $end = to_time(to_minutes($time) + (int) $service['duration_min']) . ':00';
 
     return transaction(function () use ($user, $service, $master, $date, $start, $end, $note) {
-        // блокируем строку мастера: параллельные записи к нему выполняются по очереди
         query('SELECT id FROM masters WHERE id = ? FOR UPDATE', [(int) $master['id']]);
 
-        // повторная проверка внутри транзакции: мастер свободен, у клиента нет другой записи в это время
         $conflict = db_value(
             "SELECT COUNT(*) FROM bookings
               WHERE booking_date = ? AND status <> 'cancelled' AND start_time < ? AND end_time > ?
@@ -176,7 +166,6 @@ function create_booking($user, $service, $master, $date, $time, $note)
     });
 }
 
-// запись со всеми названиями; клиент видит только свои записи, администратор — любые
 function find_booking($id, $user)
 {
     $b = db_one(
@@ -196,14 +185,12 @@ function find_booking($id, $user)
     return $b;
 }
 
-// клиент может отменить свою будущую запись, пока она не выполнена и не отменена
 function can_cancel($b)
 {
     return in_array($b['status'], ['pending', 'confirmed'], true)
         && $b['booking_date'] . ' ' . $b['start_time'] > date('Y-m-d H:i:s');
 }
 
-// смена статуса с проверкой прав; возвращает текст ошибки или '' при успехе
 function change_booking_status($id, $status, $user)
 {
     $b = find_booking($id, $user);
@@ -234,7 +221,6 @@ function change_booking_status($id, $status, $user)
     return '';
 }
 
-// отзыв на выполненную запись; возвращает текст ошибки или ''
 function add_review($bookingId, $rating, $comment, $user)
 {
     $b = find_booking($bookingId, $user);
@@ -253,7 +239,7 @@ function add_review($bookingId, $rating, $comment, $user)
     try {
         query('INSERT INTO reviews (booking_id, rating, comment) VALUES (?, ?, ?)', [(int) $b['id'], $rating, $comment]);
     } catch (mysqli_sql_exception $e) {
-        if ($e->getCode() !== 1062) { // 1062 — отзыв на эту запись уже есть
+        if ($e->getCode() !== 1062) {
             throw $e;
         }
         return 'You have already reviewed this visit.';

@@ -6,7 +6,6 @@ require 'partials/admin_layout.php';
 
 require_admin();
 
-// главные цифры одним запросом (подзапросы в SELECT)
 $stats = db_one(
     "SELECT (SELECT COUNT(*) FROM users u JOIN roles r ON r.id = u.role_id WHERE r.name = 'client') AS clients,
             (SELECT COUNT(*) FROM services WHERE is_active = 1) AS services,
@@ -18,7 +17,6 @@ $stats = db_one(
             (SELECT ROUND(AVG(rating), 2) FROM reviews) AS rating"
 );
 
-// записи на сегодня и завтра
 $soon = db_all(
     "SELECT b.id, b.booking_date, b.start_time, b.status, st.label,
             CONCAT(u.first_name, ' ', u.last_name) AS client, s.name AS service, m.name AS master
@@ -32,7 +30,6 @@ $soon = db_all(
       ORDER BY b.booking_date, b.start_time"
 );
 
-// загрузка мастеров на ближайшие 7 дней
 $load = db_all(
     "SELECT m.name,
             COUNT(b.id) AS bookings,

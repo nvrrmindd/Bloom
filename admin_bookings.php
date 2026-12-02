@@ -11,7 +11,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = to_id(post('id'));
     $action = post('action');
     if ($action === 'status') {
-        // запасной вариант без JavaScript; обычно статус меняется через api/booking_status.php
         $error = change_booking_status($id, post('status'), $me);
         flash($error ?: "Booking #$id updated.", $error ? 'error' : 'success');
     } elseif ($action === 'delete') {
@@ -25,7 +24,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $statuses = array_column(db_all("SELECT code, label FROM booking_statuses ORDER BY FIELD(code, 'pending', 'confirmed', 'completed', 'cancelled')"), 'label', 'code');
 
-// карточка одной записи с историей статусов
 $view = to_id(get('view'));
 if ($view) {
     $b = find_booking($view, $me);

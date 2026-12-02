@@ -1,5 +1,3 @@
--- Bloom Salon: структура базы данных (MySQL / MariaDB)
--- ВНИМАНИЕ: скрипт пересоздаёт базу bloom_db с нуля.
 DROP DATABASE IF EXISTS bloom_db;
 CREATE DATABASE bloom_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE bloom_db;
@@ -58,7 +56,6 @@ CREATE TABLE masters (
     is_active TINYINT(1) NOT NULL DEFAULT 1
 ) ENGINE=InnoDB;
 
--- какие услуги выполняет мастер (связь многие-ко-многим)
 CREATE TABLE master_services (
     master_id  INT UNSIGNED NOT NULL,
     service_id INT UNSIGNED NOT NULL,
@@ -80,7 +77,7 @@ CREATE TABLE bookings (
     booking_date DATE NOT NULL,
     start_time   TIME NOT NULL,
     end_time     TIME NOT NULL,
-    price        INT UNSIGNED NOT NULL,          -- цена на момент записи
+    price        INT UNSIGNED NOT NULL,
     note         VARCHAR(500) NOT NULL DEFAULT '',
     status       VARCHAR(12) NOT NULL DEFAULT 'pending',
     created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -93,7 +90,6 @@ CREATE TABLE bookings (
     INDEX idx_b_user (user_id)
 ) ENGINE=InnoDB;
 
--- журнал изменений статуса записи
 CREATE TABLE booking_history (
     id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     booking_id INT UNSIGNED NOT NULL,
@@ -106,7 +102,6 @@ CREATE TABLE booking_history (
     CONSTRAINT fk_h_user    FOREIGN KEY (changed_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
--- отзыв: не больше одного на выполненную запись
 CREATE TABLE reviews (
     id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     booking_id INT UNSIGNED NOT NULL UNIQUE,

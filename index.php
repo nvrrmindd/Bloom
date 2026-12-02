@@ -5,10 +5,8 @@ require 'lib/booking.php';
 require 'partials/service_card.php';
 
 $me = current_user();
-// 4 самые популярные услуги (по числу записей)
 $popular = catalog_search(['q' => '', 'cat' => '', 'max' => 0, 'sort' => 'popular', 'page' => 1], 4)['items'];
 
-// ближайший визит вошедшего клиента
 $next = null;
 if ($me) {
     $next = db_one(

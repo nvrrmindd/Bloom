@@ -1,8 +1,6 @@
 Options -Indexes
-# путь к странице 404 — измените, если папка сайта называется не bloom
 ErrorDocument 404 /bloom/404.php
 
-# служебные файлы не отдаются браузеру
 RedirectMatch 404 /\.git
 RedirectMatch 403 (?i)\.(sql|md|docx|log|lock)$
 

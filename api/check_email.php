@@ -1,5 +1,4 @@
 <?php
-// GET api/check_email.php?email= -> свободен ли email (проверка при регистрации)
 require __DIR__ . '/../lib/bootstrap.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {

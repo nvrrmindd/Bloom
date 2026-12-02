@@ -1,13 +1,10 @@
 <?php
-// Общие функции: вывод, входные данные, CSRF, сообщения, проверка форм.
 
-// защита от XSS: всё, что выводится из базы или от пользователя, проходит через h()
 function h($text)
 {
     return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
 }
 
-// строковое значение из POST/GET (массивы и отсутствующие поля -> пустая строка)
 function post($key)
 {
     return isset($_POST[$key]) && is_string($_POST[$key]) ? trim($_POST[$key]) : '';
@@ -18,7 +15,6 @@ function get($key)
     return isset($_GET[$key]) && is_string($_GET[$key]) ? trim($_GET[$key]) : '';
 }
 
-// положительное целое число из строки, иначе 0
 function to_id($value)
 {
     return is_string($value) && ctype_digit($value) && strlen($value) < 10 ? (int) $value : 0;
@@ -69,7 +65,6 @@ function json_out($data, $code = 200)
     exit;
 }
 
-// остановить обработку с кодом ошибки (400, 403, 404, 405)
 function abort($code, $message)
 {
     if (is_api()) {
@@ -84,8 +79,6 @@ function abort($code, $message)
     exit;
 }
 
-/* ---------- CSRF ---------- */
-
 function csrf_token()
 {
     if (empty($_SESSION['csrf'])) {
@@ -99,7 +92,6 @@ function csrf_field()
     return '<input type="hidden" name="csrf" value="' . csrf_token() . '">';
 }
 
-// вызывается перед любым изменением данных
 function check_csrf($sent = null)
 {
     if ($sent === null) {
@@ -109,8 +101,6 @@ function check_csrf($sent = null)
         abort(403, 'Your session has expired or the request is not trusted. Reload the page and try again.');
     }
 }
-
-/* ---------- одноразовые сообщения после перенаправления ---------- */
 
 function flash($message, $type = 'success')
 {
@@ -124,9 +114,6 @@ function take_flash()
     return $f;
 }
 
-/* ---------- проверка данных пользователя (регистрация и профиль) ---------- */
-
-// возвращает массив ошибок: поле -> сообщение
 function validate_user(array $d, $exceptId = 0)
 {
     $errors = [];

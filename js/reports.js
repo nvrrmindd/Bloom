@@ -1,4 +1,3 @@
-// SQL-отчёты: смена периода перестраивает все таблицы без перезагрузки (JSON из api/reports.php).
 (function () {
   'use strict';
 
@@ -16,7 +15,7 @@
       span.style.setProperty('--w', bar + '%');
       td.appendChild(span);
     }
-    td.appendChild(document.createTextNode(text)); // textContent: данные не превращаются в HTML
+    td.appendChild(document.createTextNode(text));
     return td;
   }
 
@@ -56,7 +55,7 @@
       errorBox.hidden = false;
       return;
     }
-    if (controller) controller.abort(); // предыдущий запрос больше не нужен
+    if (controller) controller.abort();
     controller = new AbortController();
     var mine = controller;
     loading.hidden = false;

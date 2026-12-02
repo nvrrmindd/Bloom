@@ -44,7 +44,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// список с фильтрами: подзапросы считают записи и выручку, LEFT JOIN — мастеров может не быть
 $f = ['q' => mb_substr(get('q'), 0, 60), 'cat' => to_id(get('cat')), 'state' => in_array(get('state'), ['active', 'hidden'], true) ? get('state') : ''];
 $where = ['1'];
 $params = [];

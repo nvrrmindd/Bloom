@@ -1,6 +1,4 @@
 <?php
-// POST api/booking_status.php  {"id": 10226, "status": "cancelled"}  (заголовок X-CSRF-Token)
-// Клиент может только отменить свою будущую запись; администратор — поставить любой статус.
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/booking.php';
 

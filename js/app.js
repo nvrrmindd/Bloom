@@ -1,10 +1,8 @@
-// Общие функции для всех страниц: AJAX-запросы, уведомления, подтверждения, отмена записи, сортировка таблиц.
 var Bloom = (function () {
   'use strict';
 
   var token = document.querySelector('meta[name="csrf-token"]').content;
 
-  // fetch + разбор JSON; любая ошибка превращается в Error с понятным текстом
   function api(url, options) {
     return fetch(url, options).then(function (response) {
       return response.json().catch(function () {
@@ -38,18 +36,15 @@ var Bloom = (function () {
     toastTimer = setTimeout(function () { box.className = 'toast'; }, 4000);
   }
 
-  // диалог подтверждения для опасных действий
   document.addEventListener('submit', function (event) {
     var message = event.target.getAttribute('data-confirm');
     if (message && !window.confirm(message)) event.preventDefault();
   });
 
-  // формы, которые отправляются при изменении (выбор даты в расписании)
   document.querySelectorAll('form[data-autosubmit]').forEach(function (form) {
     form.addEventListener('change', function () { form.submit(); });
   });
 
-  // отмена записи в профиле без перезагрузки страницы
   document.querySelectorAll('form[data-cancel]').forEach(function (form) {
     form.addEventListener('submit', function (event) {
       event.preventDefault();
@@ -73,7 +68,6 @@ var Bloom = (function () {
     });
   });
 
-  // сортировка таблиц по клику на заголовок
   document.querySelectorAll('table[data-sortable]').forEach(function (table) {
     table.querySelectorAll('thead th').forEach(function (th, column) {
       if (th.textContent.trim() === 'Actions') return;
